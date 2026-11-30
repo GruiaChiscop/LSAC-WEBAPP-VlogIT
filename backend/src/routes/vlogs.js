@@ -1,0 +1,114 @@
+import { Router } from "express";
+import Vlog from "../models/Vlog.js";
+import Comment from "../models/Comment.js";
+import requireAuth from "../middleware/auth.js";
+import { vlogFiles, removeUpload, publicPath } from "../middleware/upload.js";
+
+const router = Router();
+
+// dacă cererea eșuează după ce Multer a salvat fișierele, le ștergem ca să nu rămână orfane
+const cleanupOnError = (handler) => async (req, res, next) => {
+  try {
+    await handler(req, res, next);
+  } catch (err) {
+    const files = Object.values(req.files || {}).flat();
+    await Promise.all(files.map((file) => removeUpload(publicPath(file))));
+    next(err);
+  }
+};
+
+router.get("/", async (req, res) => {
+  const vlogs = await Vlog.find().sort({ createdAt: -1 }).populate("author", "username");
+  res.json(vlogs);
+});
+
+router.get("/:id/comments", async (req, res) => {
+  const comments = await Comment.find({ vlog: req.params.id })
+    .sort({ createdAt: 1 })
+    .populate("author", "username");
+  res.json(comments);
+});
+
+router.post("/:id/comments", requireAuth, async (req, res) => {
+  if (!(await Vlog.exists({ _id: req.params.id }))) {
+    return res.status(404).json({ message: "Vlogul nu există" });
+  }
+  const comment = await Comment.create({ vlog: req.params.id, author: req.userId, text: req.body.text });
+  res.status(201).json(await comment.populate("author", "username"));
+});
+
+router.delete("/:id/comments/:commentId", requireAuth, async (req, res) => {
+  const comment = await Comment.findOne({ _id: req.params.commentId, vlog: req.params.id }).populate("vlog", "author");
+  if (!comment) return res.status(404).json({ message: "Comentariul nu există" });
+  // poate șterge autorul comentariului sau creatorul vlogului
+  if (!comment.author.equals(req.userId) && !comment.vlog.author.equals(req.userId)) {
+    return res.status(403).json({ message: "Nu poți șterge acest comentariu" });
+  }
+  await comment.deleteOne();
+  res.status(204).end();
+});
+
+router.get("/:id", async (req, res) => {
+  const vlog = await Vlog.findById(req.params.id).populate("author", "username");
+  if (!vlog) return res.status(404).json({ message: "Vlogul nu există" });
+  res.json(vlog);
+});
+
+// acceptă JSON (doar videoUrl) sau multipart/form-data (fișiere video/thumbnail)
+router.post("/", requireAuth, vlogFiles, cleanupOnError(async (req, res) => {
+  const video = req.files?.video?.[0];
+  const thumbnail = req.files?.thumbnail?.[0];
+  const vlog = await Vlog.create({
+    title: req.body.title,
+    description: req.body.description,
+    videoUrl: req.body.videoUrl,
+    video: video && { path: publicPath(video), mimeType: video.mimetype, size: video.size },
+    thumbnail: publicPath(thumbnail),
+    author: req.userId,
+  });
+  res.status(201).json(vlog);
+}));
+
+router.put("/:id", requireAuth, vlogFiles, cleanupOnError(async (req, res) => {
+  const vlog = await Vlog.findById(req.params.id);
+  if (!vlog) return res.status(404).json({ message: "Vlogul nu există" });
+  if (!vlog.author.equals(req.userId)) return res.status(403).json({ message: "Nu poți edita vlogul altcuiva" });
+
+  for (const field of ["title", "description"]) {
+    if (req.body[field] !== undefined) vlog[field] = req.body[field];
+  }
+
+  // fișierele vechi se șterg doar după ce salvarea reușește
+  const oldFiles = [];
+  const video = req.files?.video?.[0];
+  if (video) {
+    oldFiles.push(vlog.video?.path);
+    vlog.video = { path: publicPath(video), mimeType: video.mimetype, size: video.size };
+    vlog.videoUrl = undefined;
+  } else if (req.body.videoUrl) {
+    oldFiles.push(vlog.video?.path);
+    vlog.video = undefined;
+    vlog.videoUrl = req.body.videoUrl;
+  }
+  const thumbnail = req.files?.thumbnail?.[0];
+  if (thumbnail) {
+    oldFiles.push(vlog.thumbnail);
+    vlog.thumbnail = publicPath(thumbnail);
+  }
+
+  await vlog.save();
+  await Promise.all(oldFiles.map(removeUpload));
+  res.json(vlog);
+}));
+
+router.delete("/:id", requireAuth, async (req, res) => {
+  const vlog = await Vlog.findById(req.params.id);
+  if (!vlog) return res.status(404).json({ message: "Vlogul nu există" });
+  if (!vlog.author.equals(req.userId)) return res.status(403).json({ message: "Nu poți șterge vlogul altcuiva" });
+  await vlog.deleteOne();
+  await Comment.deleteMany({ vlog: vlog._id });
+  await Promise.all([removeUpload(vlog.video?.path), removeUpload(vlog.thumbnail)]);
+  res.status(204).end();
+});
+
+export default router;

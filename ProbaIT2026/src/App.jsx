@@ -1,11 +1,14 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 import Register from './pages/register.jsx'
+import RegisterSuccess from './pages/registerSuccess.jsx'
 
 function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/register" replace />} />
+      {/* TODO: pagina principală */}
+      <Route path="/" element={null} />
       <Route path="/register" element={<Register />} />
+      <Route path="/register/success" element={<RegisterSuccess />} />
     </Routes>
   )
 }

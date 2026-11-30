@@ -1,43 +1,104 @@
 import {
     Container,
-TextField,
-Button,
-Alert,
-Typography,
-Stack
+    TextField,
+    Button,
+    Alert,
+    Typography,
+    Stack,
+    Checkbox,
+    FormControlLabel
 } from "@mui/material";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 export default function Register() {
-    const [name, setName]=useState("");
-    const [surname, setSurname]=useState("");
-    const [username, setUsername]=useState("");
-    const [email, setEmail]=useState("");
-    const [password, setPassword]=useState("");
-    const [password2, setPassword2]=useState("");
-    const passwordValid=
-    password.length>=8 &&
-    /[A-Z]/.test(password)&&
-    /[0-9]/.test(password);
-    const passwordMatch=password===password2;
-    const mailValid=email.includes("@")&&email.includes(".");
-    const [agreed, setAgreed]=useState(false);
+    const navigate = useNavigate();
+    const [name, setName] = useState("");
+    const [surname, setSurname] = useState("");
+    const [username, setUsername] = useState("");
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [password2, setPassword2] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
+    const [agreed, setAgreed] = useState(false);
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const passwordValid =
+        password.length >= 8 &&
+        /[A-Z]/.test(password) &&
+        /[0-9]/.test(password);
+    const passwordMatch = password === password2;
+    const mailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const formValid =
+        username.trim() && name.trim() && surname.trim() &&
+        mailValid && passwordValid && passwordMatch && agreed;
+
+    const handleSubmit = async e => {
+        e.preventDefault();
+        if (!formValid) return;
+        setError("");
+        setLoading(true);
+        try {
+            const res = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, name, surname, email, password }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.message || "Contul nu a putut fi creat.");
+            localStorage.setItem("token", data.token);
+            navigate("/register/success", { state: { username: data.user.username } });
+        } catch (err) {
+            setError(err.message === "Failed to fetch" ? "Serverul nu răspunde. Încearcă din nou." : err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     return (
-<Container>
-    <Stack>
-<Typography variant="h1">
-    Crează un cont
-</Typography>
-<Typography>
-    Pentru a putea posta, trebuie să îți creezi mai întâi un cont. Completează detaliile necesare și apasă butonul de creare.
-</Typography>
-<TextField label="Nume de utilizator" value={username} onChange={e=>setUsername(e.target.value)} helperText="Numele care apare pe site" required fullWidth/>
-<TextField label="Nume" value={surname} onChange={e=>setSurname(e.target.value)} required fullWidth/>
-    <TextField label="Prenume" value={name} onChange={e=>setName(e.target.value)} required fullWidth/>
-        <TextField type="email" label="Adresa de email" value={email} onChange={e=>setEmail(e.target.value)} required fullWidth/>
-<TextField type="password" label="Parola" value={password} onChange={e=>setPassword(e.target.value)} fullWidth/>
-    <TextField type="password" label="Reintrodu parola" value={password2} onChange={e=>setPassword2(e.target.value)} fullWidth/>
-    
-    </Stack>
-</Container>
+        <Container maxWidth="sm">
+            <Stack component="form" spacing={2} sx={{ my: 4 }} onSubmit={handleSubmit} noValidate>
+                <Typography variant="h4" component="h1">
+                    Creează un cont
+                </Typography>
+                <Typography>
+                    Pentru a putea posta, trebuie să îți creezi mai întâi un cont. Completează detaliile necesare și apasă butonul de creare.
+                </Typography>
+                {error && <Alert severity="error">{error}</Alert>}
+                <TextField label="Nume de utilizator" value={username} onChange={e => setUsername(e.target.value)} helperText="Numele care apare pe site" autoComplete="username" required fullWidth />
+                <TextField label="Nume" value={surname} onChange={e => setSurname(e.target.value)} autoComplete="family-name" required fullWidth />
+                <TextField label="Prenume" value={name} onChange={e => setName(e.target.value)} autoComplete="given-name" required fullWidth />
+                <TextField type="email" label="Adresa de email" value={email} onChange={e => setEmail(e.target.value)}
+                    error={email !== "" && !mailValid}
+                    helperText={email !== "" && !mailValid ? "Adresa de email nu este validă." : ""}
+                    autoComplete="email" required fullWidth />
+                <TextField type={showPassword ? "text" : "password"} label="Parola" value={password} onChange={e => setPassword(e.target.value)}
+                    error={password !== "" && !passwordValid}
+                    helperText="Parola trebuie să aibă minimum 8 caractere, să conțină o literă mare și o cifră."
+                    autoComplete="new-password" required fullWidth />
+                <TextField type={showPassword ? "text" : "password"} label="Reintrodu parola" value={password2} onChange={e => setPassword2(e.target.value)}
+                    error={password2 !== "" && !passwordMatch}
+                    helperText={
+                        password2 === ""
+                            ? ""
+                            : passwordMatch
+                                ? "Parolele se potrivesc."
+                                : "Parolele nu coincid."
+                    }
+                    autoComplete="new-password" required fullWidth />
+                <FormControlLabel
+                    control={<Checkbox checked={showPassword} onChange={e => setShowPassword(e.target.checked)} />}
+                    label="Arată parola"
+                />
+                <FormControlLabel
+                    control={<Checkbox checked={agreed} onChange={e => setAgreed(e.target.checked)} required />}
+                    label="Am citit și sunt de acord cu termenii și condițiile Vlog IT"
+                />
+                <Button type="submit" variant="contained" size="large" disabled={!formValid || loading}>
+                    {loading ? "Se creează contul..." : "Creează contul"}
+                </Button>
+            </Stack>
+        </Container>
     );
 }

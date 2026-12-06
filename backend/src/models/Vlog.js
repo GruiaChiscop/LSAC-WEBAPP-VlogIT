@@ -13,6 +13,8 @@ const vlogSchema = new mongoose.Schema(
     },
     thumbnail: String,
     author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // numărul de aprecieri e ținut aici ca lista de vloguri să nu numere Like-urile la fiecare cerere
+    likesCount: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import Vlog from "../models/Vlog.js";
 import Comment from "../models/Comment.js";
+import Like from "../models/Like.js";
 import requireAuth from "../middleware/auth.js";
 import { vlogFiles, removeUpload, publicPath } from "../middleware/upload.js";
 
@@ -46,6 +47,36 @@ router.delete("/:id/comments/:commentId", requireAuth, async (req, res) => {
   }
   await comment.deleteOne();
   res.status(204).end();
+});
+
+// PUT/DELETE sunt idempotente: apăsarea de două ori nu dublează aprecierea
+router.put("/:id/like", requireAuth, async (req, res) => {
+  if (!(await Vlog.exists({ _id: req.params.id }))) {
+    return res.status(404).json({ message: "Vlogul nu există" });
+  }
+  const { upsertedCount } = await Like.updateOne(
+    { vlog: req.params.id, user: req.userId },
+    { $setOnInsert: { vlog: req.params.id, user: req.userId } },
+    { upsert: true }
+  );
+  const vlog = upsertedCount
+    ? await Vlog.findByIdAndUpdate(req.params.id, { $inc: { likesCount: 1 } }, { new: true })
+    : await Vlog.findById(req.params.id);
+  res.json({ liked: true, likesCount: vlog.likesCount });
+});
+
+router.delete("/:id/like", requireAuth, async (req, res) => {
+  const { deletedCount } = await Like.deleteOne({ vlog: req.params.id, user: req.userId });
+  const vlog = deletedCount
+    ? await Vlog.findByIdAndUpdate(req.params.id, { $inc: { likesCount: -1 } }, { new: true })
+    : await Vlog.findById(req.params.id);
+  if (!vlog) return res.status(404).json({ message: "Vlogul nu există" });
+  res.json({ liked: false, likesCount: vlog.likesCount });
+});
+
+// ca interfața să știe dacă butonul de apreciere trebuie afișat ca activ
+router.get("/:id/like", requireAuth, async (req, res) => {
+  res.json({ liked: Boolean(await Like.exists({ vlog: req.params.id, user: req.userId })) });
 });
 
 router.get("/:id", async (req, res) => {
@@ -107,6 +138,7 @@ router.delete("/:id", requireAuth, async (req, res) => {
   if (!vlog.author.equals(req.userId)) return res.status(403).json({ message: "Nu poți șterge vlogul altcuiva" });
   await vlog.deleteOne();
   await Comment.deleteMany({ vlog: vlog._id });
+  await Like.deleteMany({ vlog: vlog._id });
   await Promise.all([removeUpload(vlog.video?.path), removeUpload(vlog.thumbnail)]);
   res.status(204).end();
 });

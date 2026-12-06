@@ -6,10 +6,17 @@ import {
     Typography,
     Stack,
     Checkbox,
-    FormControlLabel
+    FormControlLabel,
+    MenuItem
 } from "@mui/material";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getCountries, getCountryCallingCode, isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
+
+const regionNames = new Intl.DisplayNames(["ro"], { type: "region" });
+const countries = getCountries()
+    .map(code => ({ code, name: regionNames.of(code), prefix: getCountryCallingCode(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "ro"));
 
 export default function Register() {
     const navigate = useNavigate();
@@ -17,6 +24,8 @@ export default function Register() {
     const [surname, setSurname] = useState("");
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
+    const [country, setCountry] = useState("RO");
+    const [phone, setPhone] = useState("");
     const [password, setPassword] = useState("");
     const [password2, setPassword2] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -30,9 +39,10 @@ export default function Register() {
         /[0-9]/.test(password);
     const passwordMatch = password === password2;
     const mailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const phoneValid = phone.trim() === "" || isValidPhoneNumber(phone, country);
     const formValid =
         username.trim() && name.trim() && surname.trim() &&
-        mailValid && passwordValid && passwordMatch && agreed;
+        mailValid && phoneValid && passwordValid && passwordMatch && agreed;
 
     const handleSubmit = async e => {
         e.preventDefault();
@@ -43,7 +53,10 @@ export default function Register() {
             const res = await fetch("/api/auth/register", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ username, name, surname, email, password }),
+                body: JSON.stringify({
+                    username, name, surname, email, password,
+                    phone: phone.trim() ? parsePhoneNumber(phone, country).number : undefined,
+                }),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.message || "Contul nu a putut fi creat.");
@@ -73,6 +86,18 @@ export default function Register() {
                     error={email !== "" && !mailValid}
                     helperText={email !== "" && !mailValid ? "Adresa de email nu este validă." : ""}
                     autoComplete="email" required fullWidth />
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                    <TextField select label="Țara" value={country} onChange={e => setCountry(e.target.value)}
+                        autoComplete="country" sx={{ minWidth: { sm: 220 } }}>
+                        {countries.map(c => (
+                            <MenuItem key={c.code} value={c.code}>{c.name} (+{c.prefix})</MenuItem>
+                        ))}
+                    </TextField>
+                    <TextField type="tel" label="Număr de telefon (opțional)" value={phone} onChange={e => setPhone(e.target.value)}
+                        error={!phoneValid}
+                        helperText={!phoneValid ? "Numărul de telefon nu este valid pentru țara aleasă." : "Prefixul se adaugă automat după țara aleasă."}
+                        autoComplete="tel-national" fullWidth />
+                </Stack>
                 <TextField type={showPassword ? "text" : "password"} label="Parola" value={password} onChange={e => setPassword(e.target.value)}
                     error={password !== "" && !passwordValid}
                     helperText="Parola trebuie să aibă minimum 8 caractere, să conțină o literă mare și o cifră."

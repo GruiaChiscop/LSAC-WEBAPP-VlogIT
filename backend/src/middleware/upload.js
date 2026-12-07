@@ -32,7 +32,6 @@ export const vlogFiles = upload.fields([
   { name: "thumbnail", maxCount: 1 },
 ]);
 
-// "/uploads/abc.mp4" -> șterge fișierul de pe disc; ignoră căile lipsă
 export async function removeUpload(publicPath) {
   if (!publicPath) return;
   await fs.promises.rm(path.join(UPLOAD_DIR, path.basename(publicPath)), { force: true });

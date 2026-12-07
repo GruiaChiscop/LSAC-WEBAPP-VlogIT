@@ -7,7 +7,6 @@ import { vlogFiles, removeUpload, publicPath } from "../middleware/upload.js";
 
 const router = Router();
 
-// dacă cererea eșuează după ce Multer a salvat fișierele, le ștergem ca să nu rămână orfane
 const cleanupOnError = (handler) => async (req, res, next) => {
   try {
     await handler(req, res, next);
@@ -19,7 +18,8 @@ const cleanupOnError = (handler) => async (req, res, next) => {
 };
 
 router.get("/", async (req, res) => {
-  const vlogs = await Vlog.find().sort({ createdAt: -1 }).populate("author", "username");
+  const filter = req.query.author ? { author: String(req.query.author) } : {};
+  const vlogs = await Vlog.find(filter).sort({ createdAt: -1 }).populate("author", "username");
   res.json(vlogs);
 });
 
@@ -41,7 +41,6 @@ router.post("/:id/comments", requireAuth, async (req, res) => {
 router.delete("/:id/comments/:commentId", requireAuth, async (req, res) => {
   const comment = await Comment.findOne({ _id: req.params.commentId, vlog: req.params.id }).populate("vlog", "author");
   if (!comment) return res.status(404).json({ message: "Comentariul nu există" });
-  // poate șterge autorul comentariului sau creatorul vlogului
   if (!comment.author.equals(req.userId) && !comment.vlog.author.equals(req.userId)) {
     return res.status(403).json({ message: "Nu poți șterge acest comentariu" });
   }
@@ -49,7 +48,6 @@ router.delete("/:id/comments/:commentId", requireAuth, async (req, res) => {
   res.status(204).end();
 });
 
-// PUT/DELETE sunt idempotente: apăsarea de două ori nu dublează aprecierea
 router.put("/:id/like", requireAuth, async (req, res) => {
   if (!(await Vlog.exists({ _id: req.params.id }))) {
     return res.status(404).json({ message: "Vlogul nu există" });
@@ -74,7 +72,6 @@ router.delete("/:id/like", requireAuth, async (req, res) => {
   res.json({ liked: false, likesCount: vlog.likesCount });
 });
 
-// ca interfața să știe dacă butonul de apreciere trebuie afișat ca activ
 router.get("/:id/like", requireAuth, async (req, res) => {
   res.json({ liked: Boolean(await Like.exists({ vlog: req.params.id, user: req.userId })) });
 });
@@ -85,7 +82,6 @@ router.get("/:id", async (req, res) => {
   res.json(vlog);
 });
 
-// acceptă JSON (doar videoUrl) sau multipart/form-data (fișiere video/thumbnail)
 router.post("/", requireAuth, vlogFiles, cleanupOnError(async (req, res) => {
   const video = req.files?.video?.[0];
   const thumbnail = req.files?.thumbnail?.[0];
@@ -109,7 +105,6 @@ router.put("/:id", requireAuth, vlogFiles, cleanupOnError(async (req, res) => {
     if (req.body[field] !== undefined) vlog[field] = req.body[field];
   }
 
-  // fișierele vechi se șterg doar după ce salvarea reușește
   const oldFiles = [];
   const video = req.files?.video?.[0];
   if (video) {

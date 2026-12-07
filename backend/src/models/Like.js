@@ -8,7 +8,6 @@ const likeSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// un utilizator poate aprecia un vlog o singură dată
 likeSchema.index({ vlog: 1, user: 1 }, { unique: true });
 
 export default mongoose.model("Like", likeSchema);

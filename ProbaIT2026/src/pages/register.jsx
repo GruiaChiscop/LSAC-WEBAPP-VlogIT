@@ -7,16 +7,13 @@ import {
     Stack,
     Checkbox,
     FormControlLabel,
-    MenuItem
+    MenuItem,
+    Link as MuiLink
 } from "@mui/material";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { getCountries, getCountryCallingCode, isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
-
-const regionNames = new Intl.DisplayNames(["ro"], { type: "region" });
-const countries = getCountries()
-    .map(code => ({ code, name: regionNames.of(code), prefix: getCountryCallingCode(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name, "ro"));
+import { Link, useNavigate } from "react-router-dom";
+import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
+import { countries } from "../countries.js";
 
 export default function Register() {
     const navigate = useNavigate();
@@ -38,10 +35,11 @@ export default function Register() {
         /[A-Z]/.test(password) &&
         /[0-9]/.test(password);
     const passwordMatch = password === password2;
+    const usernameValid = !username.includes("@");
     const mailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const phoneValid = phone.trim() === "" || isValidPhoneNumber(phone, country);
     const formValid =
-        username.trim() && name.trim() && surname.trim() &&
+        username.trim() && usernameValid && name.trim() && surname.trim() &&
         mailValid && phoneValid && passwordValid && passwordMatch && agreed;
 
     const handleSubmit = async e => {
@@ -79,7 +77,9 @@ export default function Register() {
                     Pentru a putea posta, trebuie să îți creezi mai întâi un cont. Completează detaliile necesare și apasă butonul de creare.
                 </Typography>
                 {error && <Alert severity="error">{error}</Alert>}
-                <TextField label="Nume de utilizator" value={username} onChange={e => setUsername(e.target.value)} helperText="Numele care apare pe site" autoComplete="username" required fullWidth />
+                <TextField label="Nume de utilizator" value={username} onChange={e => setUsername(e.target.value)} error={!usernameValid}
+                    helperText={usernameValid ? "Numele care apare pe site" : "Numele de utilizator nu poate conține @."}
+                    autoComplete="username" required fullWidth />
                 <TextField label="Nume" value={surname} onChange={e => setSurname(e.target.value)} autoComplete="family-name" required fullWidth />
                 <TextField label="Prenume" value={name} onChange={e => setName(e.target.value)} autoComplete="given-name" required fullWidth />
                 <TextField type="email" label="Adresa de email" value={email} onChange={e => setEmail(e.target.value)}
@@ -123,6 +123,9 @@ export default function Register() {
                 <Button type="submit" variant="contained" size="large" disabled={!formValid || loading}>
                     {loading ? "Se creează contul..." : "Creează contul"}
                 </Button>
+                <Typography>
+                    Ai deja cont? <MuiLink component={Link} to="/login">Intră în cont</MuiLink>
+                </Typography>
             </Stack>
         </Container>
     );

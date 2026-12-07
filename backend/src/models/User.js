@@ -8,7 +8,6 @@ const userSchema = new mongoose.Schema(
     surname: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, select: false },
-    // opțional, salvat în format internațional E.164 (ex. +40712345678)
     phone: {
       type: String,
       trim: true,

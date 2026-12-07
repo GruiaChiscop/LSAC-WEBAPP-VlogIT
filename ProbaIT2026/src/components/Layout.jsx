@@ -29,6 +29,9 @@ export default function Layout() {
                     <Stack component="nav" aria-label="Meniu principal" direction="row" spacing={1}>
                         {!isPending && (user ? (
                             <>
+                                <Button component={NavLink} to="/my-vlogs" color="inherit" sx={navButtonSx}>
+                                    Vlogurile mele
+                                </Button>
                                 <Button component={NavLink} to="/profile" color="inherit" sx={navButtonSx}>
                                     Profil ({user.username})
                                 </Button>

@@ -24,6 +24,30 @@ router.get("/", async (req, res) => {
   res.json(vlogs);
 });
 
+const PAGE_SIZES = [10, 30, 50, 100];
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const DIACRITIC_CLASSES = { a: "[aăâAĂÂ]", i: "[iîIÎ]", s: "[sșşSȘŞ]", t: "[tțţTȚŢ]" };
+const searchPattern = (text) =>
+  escapeRegex(text.normalize("NFD").replace(/\p{M}/gu, ""))
+    .replace(/[aist]/gi, (letter) => DIACRITIC_CLASSES[letter.toLowerCase()]);
+
+async function sendPage(req, res, filter) {
+  const pageSize = PAGE_SIZES.includes(Number(req.query.pageSize)) ? Number(req.query.pageSize) : PAGE_SIZES[0];
+  const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
+  const search = String(req.query.search ?? "").trim().slice(0, 100);
+  if (search) filter.title = { $regex: searchPattern(search), $options: "i" };
+
+  const [vlogs, total] = await Promise.all([
+    Vlog.find(filter).sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).populate("author", "username"),
+    Vlog.countDocuments(filter),
+  ]);
+  res.json({ vlogs, total, page, pageSize });
+}
+
+router.get("/all", (req, res) => sendPage(req, res, {}));
+
+router.get("/mine", requireAuth, (req, res) => sendPage(req, res, { author: req.userId }));
+
 router.get("/:id/comments", async (req, res) => {
   const comments = await Comment.find({ vlog: req.params.id })
     .sort({ createdAt: 1 })

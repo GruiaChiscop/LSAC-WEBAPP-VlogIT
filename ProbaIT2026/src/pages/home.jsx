@@ -21,6 +21,9 @@ function RecentVlogs() {
                 Vloguri recente
             </Typography>
             <VlogList query={query} emptyText="Nu a fost postat încă niciun vlog." showAuthor />
+            <MuiLink component={Link} to="/vlogs" sx={{ alignSelf: "flex-start" }}>
+                Vezi toate vlogurile
+            </MuiLink>
         </Stack>
     );
 }

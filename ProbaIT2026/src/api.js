@@ -20,6 +20,9 @@ export async function apiFetch(url, options = {}) {
     } catch {
         throw new ApiError("Serverul nu răspunde. Încearcă din nou.", 0);
     }
+    if ([502, 503, 504].includes(res.status)) {
+        throw new ApiError("Serverul nu răspunde. Încearcă din nou.", res.status);
+    }
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) throw new ApiError(data?.message || "A apărut o eroare.", res.status);
     return data;

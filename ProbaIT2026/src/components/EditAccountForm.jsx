@@ -33,7 +33,7 @@ export default function EditAccountForm({ user, onDone }) {
         onSuccess: updated => {
             queryClient.setQueryData(["me"], updated);
             queryClient.invalidateQueries({ queryKey: ["vlogs"] });
-            onDone(true);
+            onDone();
         },
     });
 
@@ -74,14 +74,9 @@ export default function EditAccountForm({ user, onDone }) {
                     helperText={!phoneValid ? "Numărul de telefon nu este valid pentru țara aleasă." : "Lasă gol ca să ștergi numărul."}
                     autoComplete="tel-national" fullWidth />
             </Stack>
-            <Stack direction="row" spacing={2}>
-                <Button type="submit" variant="contained" disabled={!formValid || save.isPending}>
-                    {save.isPending ? "Se salvează..." : "Salvează"}
-                </Button>
-                <Button onClick={() => onDone(false)} disabled={save.isPending}>
-                    Anulează
-                </Button>
-            </Stack>
+            <Button type="submit" variant="contained" disabled={!formValid || save.isPending} sx={{ alignSelf: "flex-start" }}>
+                {save.isPending ? "Se salvează..." : "Salvează"}
+            </Button>
         </Stack>
     );
 }

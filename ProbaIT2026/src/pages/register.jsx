@@ -11,12 +11,17 @@ import {
     Link as MuiLink
 } from "@mui/material";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { apiFetch } from "../api.js";
+import { signIn, useCurrentUser } from "../auth.js";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 import { countries } from "../countries.js";
 
 export default function Register() {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
+    const { data: currentUser } = useCurrentUser();
     const [name, setName] = useState("");
     const [surname, setSurname] = useState("");
     const [username, setUsername] = useState("");
@@ -48,24 +53,24 @@ export default function Register() {
         setError("");
         setLoading(true);
         try {
-            const res = await fetch("/api/auth/register", {
+            const data = await apiFetch("/api/auth/register", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     username, name, surname, email, password,
                     phone: phone.trim() ? parsePhoneNumber(phone, country).number : undefined,
                 }),
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.message || "Contul nu a putut fi creat.");
-            localStorage.setItem("token", data.token);
+            await signIn(queryClient, data.token);
             navigate("/register/success", { state: { username: data.user.username } });
         } catch (err) {
-            setError(err.message === "Failed to fetch" ? "Serverul nu răspunde. Încearcă din nou." : err.message);
-        } finally {
+            setError(err.message);
             setLoading(false);
         }
     };
+
+    if (currentUser && !loading) {
+        return <Navigate to="/" replace />;
+    }
 
     return (
         <Container maxWidth="sm">

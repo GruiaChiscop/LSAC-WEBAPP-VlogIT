@@ -10,11 +10,16 @@ import {
     Link as MuiLink
 } from "@mui/material";
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, Navigate, useNavigate } from "react-router-dom";
+import { apiFetch } from "../api.js";
+import { signIn, useCurrentUser } from "../auth.js";
 
 export default function Login() {
     const navigate = useNavigate();
     const { state } = useLocation();
+    const queryClient = useQueryClient();
+    const { data: currentUser } = useCurrentUser();
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -29,21 +34,21 @@ export default function Login() {
         setError("");
         setLoading(true);
         try {
-            const res = await fetch("/api/auth/login", {
+            const data = await apiFetch("/api/auth/login", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ identifier, password }),
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.message || "Autentificarea a eșuat.");
-            localStorage.setItem("token", data.token);
+            await signIn(queryClient, data.token);
             navigate(state?.from || "/", { replace: true });
         } catch (err) {
-            setError(err.message === "Failed to fetch" ? "Serverul nu răspunde. Încearcă din nou." : err.message);
-        } finally {
+            setError(err.message);
             setLoading(false);
         }
     };
+
+    if (currentUser && !loading) {
+        return <Navigate to="/" replace />;
+    }
 
     return (
         <Container maxWidth="sm">

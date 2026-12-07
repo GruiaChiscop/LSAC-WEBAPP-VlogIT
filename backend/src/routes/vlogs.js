@@ -19,7 +19,8 @@ const cleanupOnError = (handler) => async (req, res, next) => {
 
 router.get("/", async (req, res) => {
   const filter = req.query.author ? { author: String(req.query.author) } : {};
-  const vlogs = await Vlog.find(filter).sort({ createdAt: -1 }).populate("author", "username");
+  const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 50);
+  const vlogs = await Vlog.find(filter).sort({ createdAt: -1 }).limit(limit).populate("author", "username");
   res.json(vlogs);
 });
 
